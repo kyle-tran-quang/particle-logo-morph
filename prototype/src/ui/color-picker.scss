@@ -1,0 +1,105 @@
+/* Colour picker: a swatch button opening a Carbon Popover with palette swatches and a hex field. Carbon tokens only. */
+@use '@carbon/react/scss/spacing' as *;
+@use '@carbon/react/scss/theme' as *;
+
+.color-picker {
+  display: inline-flex;
+}
+
+.color-picker__swatch {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid $border-strong-01;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+/* in a part row the swatch is smaller */
+.part .color-picker__swatch {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.color-picker__body {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-04;
+  width: 13rem;
+  padding: $spacing-04;
+}
+
+.color-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1.5rem);
+  gap: $spacing-02;
+}
+
+.color-picker__option {
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 1px solid $border-strong-01;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: 1px;
+  }
+
+  &[aria-pressed='true'] {
+    outline: 2px solid $focus;
+    outline-offset: 1px;
+  }
+}
+
+/* saturation / brightness square: white fades in from the left, black from the bottom, over the hue colour */
+.color-picker__sv {
+  position: relative;
+  height: 8rem;
+  border: 1px solid $border-strong-01;
+  background-image:
+    linear-gradient(to top, #000, transparent),
+    linear-gradient(to right, #fff, transparent);
+  cursor: crosshair;
+  touch-action: none;
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: 1px;
+  }
+}
+
+.color-picker__hue {
+  position: relative;
+  height: 0.75rem;
+  border: 1px solid $border-strong-01;
+  background-image: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  cursor: ew-resize;
+  touch-action: none;
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: 1px;
+  }
+}
+
+.color-picker__thumb {
+  position: absolute;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #000;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}

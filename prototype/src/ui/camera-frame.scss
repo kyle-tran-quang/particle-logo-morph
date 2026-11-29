@@ -1,0 +1,170 @@
+@use '@carbon/react/scss/theme' as *;
+@use '@carbon/react/scss/spacing' as *;
+@use '@carbon/react/scss/type' as *;
+
+.camera-control__content {
+  box-sizing: border-box;
+  width: 20rem;
+  max-height: calc(100vh - 8rem); // the popover opens ~3rem below the top edge, so leave room at the bottom too
+  overflow-y: auto;
+  padding: $spacing-05;
+}
+
+.camera-control__title {
+  margin: 0 0 $spacing-04;
+  color: $text-primary;
+  @include type-style('heading-compact-01');
+}
+
+.camera-frame__viewport {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: $layer-01;
+  border: 1px solid $border-subtle-01;
+  cursor: grab;
+  perspective: 40rem;
+  touch-action: none;
+  user-select: none;
+
+  &[data-dragging] {
+    cursor: grabbing;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: -2px;
+  }
+}
+
+.camera-frame__stage {
+  position: relative;
+  width: 9rem;
+  height: 9rem;
+  transform-style: preserve-3d;
+  pointer-events: none;
+
+  .camera-frame__viewport[data-smooth] & {
+    transition: transform 0.12s ease-out;
+  }
+
+  .camera-frame__viewport[data-dragging] & {
+    transition: none;
+  }
+}
+
+/* roll ring + handle (the third axis) */
+.camera-frame__ring {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  width: 88%;
+  aspect-ratio: 1;
+  border: 1px dashed $border-strong-01;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.camera-frame__roll {
+  position: absolute;
+  box-sizing: border-box;
+  width: $spacing-06;
+  height: $spacing-06;
+  border: 2px solid $border-interactive;
+  border-radius: 50%;
+  background: $background;
+  cursor: grab;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+
+  .camera-frame__viewport[data-dragging] & {
+    cursor: grabbing;
+  }
+
+  .camera-frame__viewport[data-smooth] & {
+    transition: left 0.12s ease-out, top 0.12s ease-out;
+  }
+
+  .camera-frame__viewport[data-dragging] & {
+    transition: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: 2px;
+  }
+}
+
+.camera-frame__plate {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+
+  &--outer {
+    border: 2px solid $border-interactive;
+    background: $layer-hover-01;
+    opacity: 0.8;
+
+    // corner tab: shows the turntable rotation of the otherwise symmetric square
+    &::after {
+      content: '';
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+      width: $spacing-05;
+      height: $spacing-05;
+      background: $border-interactive;
+    }
+  }
+
+  &--disc {
+    inset: $spacing-05;
+    border: 1px solid $icon-secondary;
+    border-radius: 50%;
+  }
+}
+
+.camera-frame__axis {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  width: 0;
+  height: 7rem;
+  border-inline-start: 1px dashed $border-strong-01;
+  transform: translate(-50%, -50%) rotateX(90deg);
+}
+
+.camera-frame__readout {
+  margin: $spacing-03 0 0;
+  color: $text-secondary;
+  @include type-style('code-01');
+}
+
+.camera-frame__actions {
+  margin-block-start: $spacing-03;
+}
+
+.camera-frame__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .camera-frame__viewport[data-smooth] .camera-frame__stage,
+  .camera-frame__viewport[data-smooth] .camera-frame__roll {
+    transition: none;
+  }
+}

@@ -1,0 +1,44 @@
+/* Funnel profile curve editor (custom preset). Uses Carbon theme CSS custom properties. */
+.profile-curve {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--cds-field-01, #262626);
+  border: 1px solid var(--cds-border-strong-01, #6f6f6f);
+  touch-action: none;
+}
+
+.profile-curve__guide {
+  stroke: var(--cds-border-subtle-01, #393939);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.profile-curve__line {
+  fill: none;
+  stroke: var(--cds-interactive, #4589ff);
+  stroke-width: 2;
+}
+
+.profile-curve__handle {
+  fill: var(--cds-background, #161616);
+  stroke: var(--cds-interactive, #4589ff);
+  stroke-width: 2;
+  cursor: ns-resize;
+  outline: none;
+
+  &:hover {
+    fill: var(--cds-interactive, #4589ff);
+  }
+
+  &:focus-visible {
+    stroke: var(--cds-focus, #fff);
+    stroke-width: 3;
+  }
+
+  &[aria-disabled='true'] {
+    fill: var(--cds-border-strong-01, #6f6f6f);
+    stroke: var(--cds-border-strong-01, #6f6f6f);
+    cursor: not-allowed;
+  }
+}

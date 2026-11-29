@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Particle logo morph — solid → dust → 3D panels → flat ring → logo</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { position: absolute; inset: 0; margin: auto; display: block;
+           width: min(100vw, 133.333vh); height: auto; aspect-ratio: 4 / 3; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1600" height="1200" aria-label="Logo dissolving into particles, forming 3D panels, and reassembling"></canvas>
+<script>
+/* ============================================================================
+   CONFIG — the only block you edit to swap in another logo.
+   Paste the logo's path `d` strings into `paths` and set `viewBox` to match the SVG.
+   ========================================================================== */
+const CFG = {
+  W: 1600, H: 1200,           // canvas px (reference video is 1600x1200 @ 60fps)
+  viewBox: [0, 0, 100, 100],  // crop this tightly to the logo bounds
+  paths: [
+    "M 9,0 H 32 C 42,0 43,6 50,6 C 57,6 58,0 68,0 H 91 Q 100,0 100,9 V 32 C 100,42 94,43 94,50 C 94,57 100,58 100,68 V 91 Q 100,100 91,100 H 68 C 58,100 57,94 50,94 C 43,94 42,100 32,100 H 9 Q 0,100 0,91 V 68 C 0,58 6,57 6,50 C 6,43 0,42 0,32 V 9 Q 0,0 9,0 Z " +
+    "M 26,17 H 44 Q 47,17 47,20 V 28 Q 46,46 28,47 H 20 Q 17,47 17,44 V 26 Q 17,17 26,17 Z " +
+    "M 74,17 H 56 Q 53,17 53,20 V 28 Q 54,46 72,47 H 80 Q 83,47 83,44 V 26 Q 83,17 74,17 Z " +
+    "M 26,83 H 44 Q 47,83 47,80 V 72 Q 46,54 28,53 H 20 Q 17,53 17,56 V 74 Q 17,83 26,83 Z " +
+    "M 74,83 H 56 Q 53,83 53,80 V 72 Q 54,54 72,53 H 80 Q 83,53 83,56 V 74 Q 83,83 74,83 Z"
+  ],
+  fillRule: "evenodd",
+  logoPx: 548,                // on-screen logo width. Reference: 548px of 1600 (34%)
+  innerFrac: 0.66,            // |u|,|v| below this = "inner" artwork that detaches into the ring.
+                              //   Everything outside it is the frame that stays put.
+  ringHoleFrac: 0.50,         // half-size of the empty square in the flat ring stage
+  N: 280000,                  // particle count. <150k reads as flat grey; 250k–350k reads as sharp dust
+  seed: 7,
+  duration: 5.65,             // matches reference
+  loopPad: 0.6                // seconds of final hold before looping in preview
+};
+
+/* ============================================================================
+   TIMELINE — seconds. Measured from the reference video (see references/timeline.md).
+   ========================================================================== */
+const T = {
+  holdEnd:     0.60,   // solid vector logo holds still
+  vecFadeOut:  [0.60, 0.88],   // crisp vector → particles
+  dissolve:    [0.60, 1.00],   // inner artwork leaves, shape becomes a hollow fuzzy ring
+  expand:      [0.90, 1.80],   // ring bursts into two 3D panels (ease-out, staggered)
+  orbit:       [1.80, 2.00],   // 3D form drifts, nearly still
+  collapse:    [2.00, 2.30],   // panels fold flat and shrink to a ring (ease-in-out, fast)
+  ringHold:    [2.30, 2.60],
+  reassemble:  [2.55, 3.65],   // inner artwork grows back from the edges to the centre
+  solidify:    [3.90, 4.60],   // grain tightens, vector fades in
+  vecFadeIn:   [4.20, 4.60]
+};
+
+// Grain amplitude (px of per-frame shimmer) over time. Piecewise linear.
+const JITTER = [[0,0],[0.6,0],[0.9,3.2],[1.3,2.4],[2.0,1.5],[2.35,3.6],[2.6,4.2],[3.9,4.2],[4.6,0],[9,0]];
+
+// Soft-edge fuzz amount (0 = crisp edges, 1 = full fuzz). Edges are crisp only in the first and last beat.
+const FUZZ_PX = 34;
+const FUZZ = [[0,0],[0.6,0],[1.0,1],[3.9,1],[4.6,0],[9,0]];
+
+// Open-book pose (units: logo half-size = 1). A = left panel, B = right panel.
+const POSE = {
+  A:{ s:1.55, yaw:0.62, ox:-0.62, oy:-0.12 },   // big tall panel, left
+  B:{ s:1.22, yaw:0.55, ox: 0.80, oy: 0.30 },   // smaller panel, right + lower
+  tilt:0.10, D:4.2, yOff:10, spinFrom:-0.18, spinTo:0.10, turb:28, gain3D:1.0 };
+
+/* ============================================================================
+   Helpers
+   ========================================================================== */
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const seg = (t, [a, b]) => clamp((t - a) / (b - a));
+const smooth = x => x * x * (3 - 2 * x);
+const easeOut = x => 1 - Math.pow(1 - x, 3);
+const easeOutQuart = x => 1 - Math.pow(1 - x, 4);
+const easeInOut = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+function curve(pts, t) {
+  if (t <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++) if (t <= pts[i][0]) {
+    const [t0, v0] = pts[i - 1], [t1, v1] = pts[i];
+    return v0 + (v1 - v0) * (t - t0) / (t1 - t0);
+  }
+  return pts[pts.length - 1][1];
+}
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hash32(i, f) { let x = Math.imul(i ^ Math.imul(f, 0x9E3779B1), 0x85EBCA6B);
+  x ^= x >>> 13; x = Math.imul(x, 0xC2B2AE35); x ^= x >>> 16; return x >>> 0; }
+
+/* ============================================================================
+   Build particles (deterministic)
+   ========================================================================== */
+const { W, H, N } = CFG;
+const cvs = document.getElementById("c");
+const ctx = cvs.getContext("2d");
+const [vx, vy, vw, vh] = CFG.viewBox;
+const vHalf = Math.max(vw, vh) / 2, vcx = vx + vw / 2, vcy = vy + vh / 2;
+const S = CFG.logoPx / 2;               // px per unit (logo half-size = 1 unit)
+const CX = W / 2, CY = H / 2;
+const path2d = new Path2D(CFG.paths.join(" "));
+
+// 1) Rasterise once to find where the artwork is solid.
+const RS = 512, rc = document.createElement("canvas"); rc.width = rc.height = RS;
+const rctx = rc.getContext("2d", { willReadFrequently: true });
+rctx.scale(RS / (2 * vHalf), RS / (2 * vHalf));
+rctx.translate(vHalf - vcx, vHalf - vcy);
+rctx.fillStyle = "#fff"; rctx.fill(path2d, CFG.fillRule);
+const px = rctx.getImageData(0, 0, RS, RS).data, inside = [];
+for (let i = 0; i < RS * RS; i++) if (px[i * 4 + 3] > 128) inside.push(i);
+
+const rand = mulberry32(CFG.seed);
+const Lx = new Float32Array(N), Ly = new Float32Array(N);   // logo target (px from centre)
+const Rx = new Float32Array(N), Ry = new Float32Array(N);   // flat-ring target
+const Pu = new Float32Array(N), Pv = new Float32Array(N);   // panel-local coords [-1,1]
+const panelId = new Uint8Array(N);
+const dRing = new Float32Array(N), d1 = new Float32Array(N), d2 = new Float32Array(N), dRev = new Float32Array(N);
+const tx = new Float32Array(N), ty = new Float32Array(N);   // turbulence direction
+const isInner = new Uint8Array(N);
+
+function sdfRoundRect(a, b, r) {                           // inside distance (>=0 inside) of unit rounded square
+  const qx = Math.abs(a) - (1 - r), qy = Math.abs(b) - (1 - r);
+  const out = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+  return -out;
+}
+for (let i = 0; i < N; i++) {
+  const p = inside[(rand() * inside.length) | 0];
+  const u = ((p % RS) + rand()) / RS * 2 - 1, v = (((p / RS) | 0) + rand()) / RS * 2 - 1;
+  Lx[i] = u * S; Ly[i] = v * S;
+  const inner = Math.max(Math.abs(u), Math.abs(v)) < CFG.innerFrac;
+  isInner[i] = inner ? 1 : 0;
+  if (inner) {                                              // park on the inner band of the flat ring
+    const side = (rand() * 4) | 0, along = rand() * 2 - 1;
+    const rr = CFG.ringHoleFrac + rand() * (CFG.innerFrac - CFG.ringHoleFrac);
+    const a = side < 2 ? along * CFG.innerFrac : (side === 2 ? -rr : rr);
+    const b = side < 2 ? (side === 0 ? -rr : rr) : along * CFG.innerFrac;
+    Rx[i] = a * S; Ry[i] = b * S;
+    // arms grow inward: edge of the inner zone first, centre last
+    dRev[i] = clamp(1 - Math.max(Math.abs(u), Math.abs(v)) / CFG.innerFrac) * 0.85 + rand() * 0.15;
+  } else { Rx[i] = Lx[i]; Ry[i] = Ly[i]; dRev[i] = 0; }
+  // panel sample: uniform area + boosted density near the rim (the bright edge lines in the reference)
+  for (;;) {
+    const a = rand() * 2 - 1, b = rand() * 2 - 1, d = sdfRoundRect(a, b, 0.2);
+    if (d < 0) continue;
+    if (rand() < 0.10 + 0.90 * Math.exp(-d / 0.035)) { Pu[i] = a; Pv[i] = b; break; }
+  }
+  panelId[i] = i & 1;
+  dRing[i] = rand(); d1[i] = rand(); d2[i] = rand();
+  const ang = rand() * 6.2832, rad = Math.sqrt(rand());
+  tx[i] = Math.cos(ang) * rad; ty[i] = Math.sin(ang) * rad;
+}
+
+/* ============================================================================
+   Render (pure function of t — seekable, deterministic)
+   ========================================================================== */
+const acc = new Float32Array(W * H);
+const layer = document.createElement("canvas"); layer.width = W; layer.height = H;
+const lctx = layer.getContext("2d");
+const img = lctx.createImageData(W, H), out32 = new Uint32Array(img.data.buffer);
+const LUT = new Uint32Array(1024);
+for (let k = 0; k < 1024; k++) { const g = Math.round(255 * (1 - Math.exp(-k / 300))); LUT[k] = 0xFF000000 | g << 16 | g << 8 | g; }
+
+function render(t) {
+  // global per-frame values
+  const jit = curve(JITTER, t), fr = Math.floor(t * 30);                       // 30 Hz grain
+  const inG = easeOutQuart(seg(t, T.expand)), outG = easeInOut(seg(t, T.collapse));
+  const open = inG * (1 - outG);
+  const spin = (POSE.spinFrom + (POSE.spinTo - POSE.spinFrom) * smooth(seg(t, [0.9, 2.0]))) * open;
+  const cT = Math.cos(spin), sT = Math.sin(spin), cF = Math.cos(POSE.tilt * open), sF = Math.sin(POSE.tilt * open);
+  const pose = [POSE.A, POSE.B].map(p => ({ s: 1 + (p.s - 1) * open, ox: p.ox * open, oy: p.oy * open,
+    cy: Math.cos(p.yaw * open), sy: Math.sin(p.yaw * open) }));
+
+  acc.fill(0);
+  for (let i = 0; i < N; i++) {
+    // stage 1: flat position (logo <-> ring)
+    const dis = easeInOut(clamp((t - T.dissolve[0] - 0.15 * dRing[i]) / (T.dissolve[1] - T.dissolve[0] - 0.1)));
+    const rev = easeInOut(clamp((t - T.reassemble[0] - dRev[i] * 0.65 * (T.reassemble[1] - T.reassemble[0]))
+                               / (0.38 * (T.reassemble[1] - T.reassemble[0]))));
+    const q = dis * (1 - rev);
+    let X = Lx[i] + (Rx[i] - Lx[i]) * q, Y = Ly[i] + (Ry[i] - Ly[i]) * q, g = 1;
+    X += CX; Y += CY;
+    const fz = curve(FUZZ, t) * FUZZ_PX * (0.25 + 0.75 * d2[i] * d2[i]) * (1 - 0.8 * Math.min(1, open * 4));
+    X += tx[i] * fz; Y += ty[i] * fz;
+
+    // stage 2: blend toward 3D panel
+    const mi = easeOutQuart(clamp((t - T.expand[0] - 0.30 * d1[i]) / 0.9));
+    const mo = easeInOut(clamp((t - T.collapse[0] - 0.10 * d2[i]) / 0.30));
+    const m = mi * (1 - mo);
+    if (m > 0.0005) {
+      const P = pose[panelId[i]];
+      const lx = Pu[i] * P.s, ly = Pv[i] * P.s + P.oy;      // rotate each panel about its OWN centre,
+      const x1 = lx * P.cy + P.ox, z1 = -lx * P.sy;         // then place it (ox, oy) in the scene
+      const x2 = x1 * cT + z1 * sT, z2 = -x1 * sT + z1 * cT;
+      const y3 = ly * cF - z2 * sF, z3 = ly * sF + z2 * cF;
+      const f = POSE.D / (POSE.D + z3);
+      const PX = CX + x2 * S * f, PY = CY + POSE.yOff * open + y3 * S * f;
+      const turb = Math.sin(Math.PI * m) * POSE.turb;
+      X += (PX + tx[i] * turb - X) * m; Y += (PY + ty[i] * turb - Y) * m;
+      g = 1 + (clamp(1 - z3 * 0.18, 0.55, 1.25) * POSE.gain3D - 1) * m;
+    }
+
+    // stage 3: film-grain shimmer
+    if (jit > 0.01) {
+      const hh = hash32(i, fr);
+      X += (((hh & 255) + ((hh >>> 8) & 255)) / 255 - 1) * jit;
+      Y += ((((hh >>> 16) & 255) + (hh >>> 24)) / 255 - 1) * jit;
+    }
+
+    // crisp 1px splat (nearest) — individual dust specks, not soft blobs
+    const xi = Math.round(X), yi = Math.round(Y);
+    if (xi < 0 || yi < 0 || xi >= W || yi >= H) continue;
+    acc[yi * W + xi] += g;
+  }
+  for (let k = 0, n = W * H; k < n; k++) { const a = (acc[k] * 420) | 0; out32[k] = LUT[a > 1023 ? 1023 : a]; }
+  lctx.putImageData(img, 0, 0);
+
+  // compose: black → vector logo (crisp start/end) → particle layer (additive)
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+  const vecA = t < T.vecFadeOut[0] ? 1 : 1 - smooth(seg(t, T.vecFadeOut));
+  const vecB = smooth(seg(t, T.vecFadeIn));
+  const va = Math.max(vecA, vecB);
+  if (va > 0.001) {
+    const k = CFG.logoPx / (2 * vHalf);
+    ctx.save(); ctx.globalAlpha = va; ctx.translate(CX, CY); ctx.scale(k, k); ctx.translate(-vcx, -vcy);
+    ctx.fillStyle = "#fff"; ctx.fill(path2d, CFG.fillRule); ctx.restore();
+  }
+  ctx.globalCompositeOperation = "lighter"; ctx.drawImage(layer, 0, 0);
+  ctx.globalCompositeOperation = "source-over";
+}
+
+/* ============================================================================
+   Harness — `?t=1.8` freezes a frame (used by scripts/render-frames.mjs); otherwise loops.
+   ========================================================================== */
+window.__seek = t => render(t);
+window.__duration = CFG.duration;
+const qs = new URLSearchParams(location.search);
+if (qs.has("t")) render(parseFloat(qs.get("t")));
+else if (matchMedia("(prefers-reduced-motion: reduce)").matches) render(CFG.duration - 0.05);
+else {
+  const total = CFG.duration + CFG.loopPad, t0 = performance.now();
+  (function loop() { render(((performance.now() - t0) / 1000) % total); requestAnimationFrame(loop); })();
+}
+</script>
+</body>
+</html>

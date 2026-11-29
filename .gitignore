@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.vite/
+.DS_Store
+.bob/tmp/
+
+# Rendered videos are large (~450 MB total); keep them out of the repo
+*.mp4

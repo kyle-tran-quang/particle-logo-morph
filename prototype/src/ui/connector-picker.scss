@@ -1,0 +1,127 @@
+/* Connector style picker: a 2-column grid of RadioTile cards that fits the 22rem panel. Carbon tokens only. */
+@use '@carbon/react/scss/spacing' as *;
+@use '@carbon/react/scss/theme' as *;
+@use '@carbon/react/scss/type' as *;
+
+.connector-picker {
+  margin-block-end: $spacing-05;
+}
+
+.connector-picker__title {
+  margin: 0 0 $spacing-03;
+  color: $text-secondary;
+  @include type-style('heading-compact-01');
+}
+
+/* TileGroup renders fieldset > div > tile wrappers; the inner div is the grid */
+.connector-picker__group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: $spacing-03;
+  }
+}
+
+/*
+ * Carbon's selectable tile reserves 2rem on the right for its checkmark and enforces min-inline-size: 8rem.
+ * Two cards must fit side by side in 22rem, so use a compact, even padding. The checkmark stays absolutely
+ * positioned in the corner. Equal specificity to Carbon's rule, and this file is loaded after it.
+ */
+.connector-picker .connector-picker__tile {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-02;
+  box-sizing: border-box;
+  block-size: 100%;
+  min-inline-size: 0;
+  padding: $spacing-03;
+  border: 1px solid $border-subtle-01;
+  background: $layer-01;
+
+  &:hover {
+    background: $layer-hover-01;
+  }
+}
+
+.connector-picker .connector-picker__tile.cds--tile--is-selected {
+  border-color: $border-inverse;
+  box-shadow: inset 0 0 0 1px $border-inverse;
+  background: $layer-selected-01;
+}
+
+/* RadioTile wraps children in a block-size:100% span; make it a column so the card content stacks */
+.connector-picker__tile .cds--tile-content {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-02;
+  min-width: 0;
+}
+
+.connector-picker__art {
+  display: block;
+  background: $field-02;
+  border: 1px solid $border-subtle-01;
+  line-height: 0;
+
+  .connector-pictogram {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+}
+
+.connector-pictogram__layer {
+  fill: $layer-accent-01;
+  stroke: $border-strong-01;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.connector-pictogram__ring {
+  fill: none;
+  stroke: $border-strong-01;
+  stroke-width: 1.2;
+  stroke-dasharray: 2 2;
+}
+
+.connector-picker .role-guide {
+  margin-block: $spacing-04 0;
+}
+
+.connector-picker__name {
+  display: block;
+  color: $text-primary;
+  @include type-style('heading-compact-01');
+}
+
+.connector-picker .connector-picker__tag {
+  align-self: flex-start;
+  margin: 0;
+}
+
+.connector-picker__reason {
+  display: block;
+  color: $text-secondary;
+  @include type-style('helper-text-01');
+}
+
+.connector-advanced {
+  margin: 0 0 $spacing-05;
+
+  summary {
+    cursor: pointer;
+    margin-block-end: $spacing-04;
+    color: $link-primary;
+    @include type-style('helper-text-01');
+
+    &:focus-visible {
+      outline: 2px solid $focus;
+      outline-offset: 2px;
+    }
+  }
+}

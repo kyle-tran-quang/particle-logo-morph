@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IBM Maximo Application Suite — Sandwich Expansion Particle Morph</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #000000; overflow: hidden; color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+  #canvas-container {
+    position: absolute; inset: 0; display: flex;
+    align-items: center; justify-content: center; background: #000000;
+  }
+  canvas { display: block; max-width: 100%; max-height: 100%; object-fit: contain; background: #000000; }
+  #hud {
+    position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+    background: rgba(18, 18, 24, 0.75);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 9999px;
+    padding: 6px 16px; display: flex; align-items: center; gap: 14px;
+    font-size: 12px; letter-spacing: 0.02em; color: rgba(255, 255, 255, 0.7);
+    opacity: 0; transition: opacity 0.3s ease; pointer-events: none; z-index: 10;
+  }
+  body:hover #hud, body.show-hud #hud { opacity: 1; pointer-events: auto; }
+  .hud-btn {
+    background: none; border: none; color: #fff; cursor: pointer;
+    padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 500;
+  }
+  .hud-btn:hover { background: rgba(255, 255, 255, 0.15); }
+  .hud-tag { color: #a56eff; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="canvas-container">
+  <canvas id="c" width="1920" height="1080" aria-label="IBM Maximo Application Suite particle logo animation"></canvas>
+</div>
+
+<div id="hud">
+  <span class="hud-tag">Maximo Application Suite</span>
+  <span id="time-display">0.00s</span>
+  <button class="hud-btn" id="btn-play">Pause (Space)</button>
+  <button class="hud-btn" id="btn-fullscreen">Fullscreen (F)</button>
+</div>
+
+<script>
+/* ============================================================================
+   CONFIG — 8.0 s Sandwich Expansion
+   ========================================================================== */
+const CFG = {
+  W: 1920, H: 1080,
+  logoPx: 500,           // on-screen logo width during holds
+  N: 360000,
+  seed: 7,
+  duration: 8.0,
+  loopPad: 0.5
+};
+
+/* Brand colours — taken only from the source SVG */
+const COL = {
+  purple: [165, 110, 255],   // #A56EFF
+  blue:   [0, 67, 206],      // #0043CE
+  ring:   [244, 244, 244]    // #F4F4F4
+};
+
+/* ============================================================================
+   SOURCE SVG (verbatim hero) + its three separable components
+   ========================================================================== */
+const P_RIGHT = "M277.191 139.298L242.805 77.4114C252.528 80.3472 264.128 83.8038 264.128 83.8038L269.344 66.6196L217.792 50.9797L202.152 102.532L219.336 107.748L226.321 84.7106L259.01 143.553L201.335 242.42H89.7725V260.377H206.488C208.058 260.377 209.6 259.966 210.961 259.185C212.322 258.404 213.454 257.279 214.245 255.924L277.092 148.186C277.878 146.842 278.3 145.315 278.316 143.758C278.332 142.201 277.941 140.667 277.182 139.307L277.191 139.298Z";
+const R_RIGHT = "M80.8035 271.088V226.197H161.607V271.088H80.8035Z";
+const P_LEFT  = "M80.8034 26.9364C79.234 26.9359 77.6919 27.3469 76.3308 28.1282C74.9698 28.9096 73.8373 30.0341 73.0463 31.3896L10.1994 139.127C9.41329 140.472 8.99154 141.998 8.9758 143.555C8.96005 145.112 9.35085 146.647 10.1096 148.007L44.4958 209.893C34.7725 206.957 23.1728 203.5 23.1728 203.5L17.9565 220.685L69.5089 236.324L85.1488 184.772L67.9647 179.556L60.9797 202.585L28.2903 143.742L85.9658 44.8747H197.528V26.9185H80.8124L80.8034 26.9364Z";
+const R_LEFT  = "M206.497 20.8672V65.7579H125.694V20.8672L206.497 20.8672Z";
+const P_RING  = "M143.65 188.541C118.897 188.541 98.7595 168.403 98.7595 143.65C98.7595 118.897 118.897 98.7595 143.65 98.7595C168.403 98.7595 188.541 118.897 188.541 143.65C188.541 168.403 168.403 188.541 143.65 188.541ZM143.65 116.716C128.8 116.716 116.716 128.8 116.716 143.65C116.716 158.5 128.8 170.585 143.65 170.585C158.5 170.585 170.585 158.5 170.585 143.65C170.585 128.8 158.5 116.716 143.65 116.716Z";
+
+const DEFS = `<defs>
+<linearGradient id="g0" x1="161.607" y1="248.643" x2="80.8035" y2="248.643" gradientUnits="userSpaceOnUse"><stop stop-opacity="0"/><stop offset="0.9"/></linearGradient>
+<linearGradient id="g1" x1="125.694" y1="43.3125" x2="206.497" y2="43.3125" gradientUnits="userSpaceOnUse"><stop stop-opacity="0"/><stop offset="0.9"/></linearGradient>
+<linearGradient id="g2" x1="-2.14055e-06" y1="287.3" x2="287.3" y2="-2.14055e-06" gradientUnits="userSpaceOnUse"><stop offset="0.1" stop-color="#A56EFF"/><stop offset="0.9" stop-color="#0043CE"/></linearGradient>
+</defs>`;
+const SVG_HEAD = `<svg width="288" height="288" viewBox="0 0 288 288" fill="none" xmlns="http://www.w3.org/2000/svg">`;
+const maskGroup = body => `<mask id="m" style="mask-type:luminance" maskUnits="userSpaceOnUse" x="8" y="20" width="271" height="252">${body}</mask>
+<g mask="url(#m)"><rect width="287.3" height="287.3" fill="url(#g2)"/></g>`;
+
+const SVG_HERO = SVG_HEAD +
+  maskGroup(`<path d="${P_RIGHT}" fill="white"/><path d="${R_RIGHT}" fill="url(#g0)"/><path d="${P_LEFT}" fill="white"/><path d="${R_LEFT}" fill="url(#g1)"/>`) +
+  `<path d="${P_RING}" fill="#F4F4F4"/>` + DEFS + `</svg>`;
+const SVG_ARM_B = SVG_HEAD + maskGroup(`<path d="${P_RIGHT}" fill="white"/><path d="${R_RIGHT}" fill="url(#g0)"/>`) + DEFS + `</svg>`;
+const SVG_ARM_A = SVG_HEAD + maskGroup(`<path d="${P_LEFT}" fill="white"/><path d="${R_LEFT}" fill="url(#g1)"/>`) + DEFS + `</svg>`;
+const SVG_RING  = SVG_HEAD + `<path d="${P_RING}" fill="#F4F4F4"/></svg>`;
+
+/* ============================================================================
+   TIMELINE — 8.0 s.  Act 1 (hold + dissolve) is identical to the previous piece.
+   ========================================================================== */
+const T = {
+  vecFadeOut: [1.00, 1.50],
+  dissolve:   [1.00, 1.90],
+  expand:     [1.50, 3.60],   // Act 2: sandwich expansion
+  orbit:      [3.60, 4.60],   // Act 2: drift, funnel keeps flowing
+  collapse:   [4.60, 5.60],
+  holdDust:   [5.60, 5.95],
+  reassemble: [5.95, 7.00],   // Act 3
+  solidify:   [6.90, 7.50],
+  vecFadeIn:  [7.00, 7.50]
+};
+
+const JITTER = [[0,0],[1.0,0],[1.6,2.8],[2.4,2.2],[3.6,1.4],[4.6,1.4],[5.95,3.0],[6.4,3.8],[7.0,3.8],[7.5,0],[15,0]];
+const FUZZ_PX = 26;
+const FUZZ = [[0,0],[1.0,0],[1.8,1],[6.9,1],[7.5,0],[15,0]];
+
+/* Sandwich geometry (all in logo units: 1.0 = half the logo width) */
+const SANDWICH = {
+  gap: 0.46,                 // distance between consecutive layers along z
+  ringOuter: 0.312,          // neck radius == ring outer radius
+  mouth: 0.86,               // radius at the two ends
+  exponent: 1.3,             // funnel profile exponent
+  armScale: 1.04,
+  flow: 0.26                 // funnel flow speed (cycles / s)
+};
+const POSE = { yaw0: 0.56, yaw1: 0.20, tilt: 0.17, D: 8.0, turb: 18 };
+
+const BLOOM = { base: 0.30, dust: 0.62 };
+
+/* ============================================================================
+   HELPERS
+   ========================================================================== */
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const seg = (t, [a, b]) => clamp((t - a) / (b - a));
+const smooth = x => x * x * (3 - 2 * x);
+const easeOutQuart = x => 1 - Math.pow(1 - x, 4);
+const easeInOut = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+
+function curve(pts, t) {
+  if (t <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++) {
+    if (t <= pts[i][0]) {
+      const [t0, v0] = pts[i - 1], [t1, v1] = pts[i];
+      return v0 + (v1 - v0) * (t - t0) / (t1 - t0);
+    }
+  }
+  return pts[pts.length - 1][1];
+}
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function hash32(i, f) {
+  let x = Math.imul(i ^ Math.imul(f, 0x9E3779B1), 0x85EBCA6B);
+  x ^= x >>> 13; x = Math.imul(x, 0xC2B2AE35); x ^= x >>> 16;
+  return x >>> 0;
+}
+const funnelR = a => SANDWICH.ringOuter + (SANDWICH.mouth - SANDWICH.ringOuter) * Math.pow(a, SANDWICH.exponent);
+
+/* ============================================================================
+   BUFFERS
+   ========================================================================== */
+const { W, H, N } = CFG;
+const cvs = document.getElementById("c");
+const ctx = cvs.getContext("2d", { alpha: false });
+const CX = W / 2, CY = H / 2;
+const S = CFG.logoPx / 2;
+
+const Lx = new Float32Array(N), Ly = new Float32Array(N);       // flat home (px from centre)
+const Pa = new Float32Array(N), Pb = new Float32Array(N);       // plane coords / funnel params
+const Pc = new Float32Array(N), Pd = new Float32Array(N);       // funnel radial jitter / speed
+const Cr = new Float32Array(N), Cg = new Float32Array(N), Cb = new Float32Array(N);   // flat colour
+const Dr = new Float32Array(N), Dg = new Float32Array(N), Db = new Float32Array(N);   // 3D colour
+const flatGain = new Float32Array(N), g3 = new Float32Array(N);
+const kz = new Float32Array(N);                                  // layer index -4..4
+const exs = new Float32Array(N);                                 // |k|/4 stagger factor
+const pType = new Uint8Array(N);                                 // 0 armA,1 armB,2 ring,3 disc rim,4 disc face,5 funnel
+const dDis = new Float32Array(N), d1 = new Float32Array(N), d2 = new Float32Array(N), dRev = new Float32Array(N);
+const tx = new Float32Array(N), ty = new Float32Array(N);
+
+const accR = new Float32Array(W * H), accG = new Float32Array(W * H), accB = new Float32Array(W * H);
+const layer = document.createElement("canvas");
+layer.width = W; layer.height = H;
+const lctx = layer.getContext("2d");
+const img = lctx.createImageData(W, H);
+const out32 = new Uint32Array(img.data.buffer);
+
+const LUT_OUT = new Float32Array(1024);
+for (let k = 0; k < 1024; k++) LUT_OUT[k] = 255 * (1 - Math.exp(-k / 220));
+
+let isInitialized = false;
+
+/* ============================================================================
+   INITIALISATION
+   ========================================================================== */
+function loadImg(svg) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = rej;
+    im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  });
+}
+
+function rasterPool(im) {
+  const RS = 512;
+  const rc = document.createElement("canvas");
+  rc.width = rc.height = RS;
+  const rctx = rc.getContext("2d", { willReadFrequently: true });
+  rctx.drawImage(im, 0, 0, RS, RS);
+  const data = rctx.getImageData(0, 0, RS, RS).data;
+  const solid = new Uint8Array(RS * RS);
+  for (let k = 0; k < RS * RS; k++) solid[k] = data[k * 4 + 3] > 25 ? 1 : 0;
+  const band = [], inner = [];
+  const R = 3;
+  for (let y = R; y < RS - R; y++) {
+    for (let x = R; x < RS - R; x++) {
+      const k = y * RS + x;
+      if (!solid[k]) continue;
+      const edge = !solid[k - R] || !solid[k + R] || !solid[k - R * RS] || !solid[k + R * RS];
+      (edge ? band : inner).push(k);
+    }
+  }
+  return { RS, data, band: Int32Array.from(band), inner: Int32Array.from(inner) };
+}
+
+function initParticles(pools) {
+  const rand = mulberry32(CFG.seed);
+  const RS = pools[0].RS;
+  const regionPix = pools.map(p => p.band.length + p.inner.length);
+  const totalPix = regionPix.reduce((a, b) => a + b, 0);
+
+  // Plan: [type, layer k, region, count, tint weight]
+  const plan = [];
+  const nArm = Math.round(N * 0.20), nRing = Math.round(N * 0.06), nDisc = Math.round(N * 0.025);
+  plan.push([0, -4, 0, nArm]);
+  plan.push([1,  4, 1, nArm]);
+  plan.push([2,  0, 2, nRing]);
+  for (const k of [-3, -2, -1, 1, 2, 3]) {
+    plan.push([3, k, 2, Math.round(nDisc * 0.55)]);
+    plan.push([4, k, 2, nDisc - Math.round(nDisc * 0.55)]);
+  }
+  const used = plan.reduce((a, p) => a + p[3], 0);
+  plan.push([5, 0, -1, N - used]);
+
+  const groupCount = new Float64Array(6);
+  const groupOf = new Uint8Array(N);
+  let i = 0;
+
+  for (const [type, k, regionIn, count] of plan) {
+    for (let c = 0; c < count; c++, i++) {
+      // choose source region (funnel samples the whole logo)
+      let region = regionIn;
+      if (region < 0) {
+        let pick = rand() * totalPix;
+        region = 0;
+        while (region < 2 && pick > regionPix[region]) { pick -= regionPix[region]; region++; }
+      }
+      const pool = pools[region];
+      const useBand = rand() < 0.42 && pool.band.length > 0;
+      const arr = useBand ? pool.band : pool.inner;
+      const pIdx = arr[(rand() * arr.length) | 0];
+      const pxX = pIdx % RS, pxY = (pIdx / RS) | 0;
+      const u = (pxX + rand()) / RS * 2 - 1;
+      const v = (pxY + rand()) / RS * 2 - 1;
+
+      Lx[i] = u * S; Ly[i] = v * S;
+      const bi = pIdx * 4;
+      const a = pool.data[bi + 3] / 255;
+      Cr[i] = pool.data[bi] * a * 1.3;
+      Cg[i] = pool.data[bi + 1] * a * 1.3;
+      Cb[i] = pool.data[bi + 2] * a * 1.3;
+      Dr[i] = Cr[i]; Dg[i] = Cg[i]; Db[i] = Cb[i];
+
+      const grp = region * 2 + (useBand ? 1 : 0);
+      groupOf[i] = grp; groupCount[grp]++;
+      // stash group pixel count lookup later
+      pType[i] = type; kz[i] = k; exs[i] = Math.abs(k) / 4;
+
+      const dist = Math.hypot(u, v);
+      dRev[i] = clamp(1 - dist / 1.0) * 0.85 + rand() * 0.15;
+
+      if (type === 0 || type === 1) {
+        Pa[i] = u * SANDWICH.armScale; Pb[i] = v * SANDWICH.armScale;
+        g3[i] = useBand ? 1.35 : 0.72;
+      } else if (type === 2) {
+        Pa[i] = u; Pb[i] = v;
+        g3[i] = useBand ? 1.6 : 1.15;
+      } else if (type === 3 || type === 4) {
+        const ak = Math.abs(k);
+        const rk = funnelR(ak / 4);
+        const w = 0.18 + 0.20 * (ak - 1);                       // tint: 0.18, 0.38, 0.58
+        const tint = k < 0 ? COL.purple : COL.blue;
+        Dr[i] = (COL.ring[0] * (1 - w) + tint[0] * w) * 1.3;
+        Dg[i] = (COL.ring[1] * (1 - w) + tint[1] * w) * 1.3;
+        Db[i] = (COL.ring[2] * (1 - w) + tint[2] * w) * 1.3;
+        if (type === 3) {
+          const ang = Math.atan2(v, u), rho = Math.hypot(u, v);
+          const rr = rk + (rho - 0.25) * 0.28;
+          Pa[i] = Math.cos(ang) * rr; Pb[i] = Math.sin(ang) * rr;
+          g3[i] = 1.5;
+        } else {
+          const ang = rand() * 6.2831853, rr = rk * Math.sqrt(rand()) * 0.97;
+          Pa[i] = Math.cos(ang) * rr; Pb[i] = Math.sin(ang) * rr;
+          g3[i] = 0.34;
+        }
+      } else {
+        Pa[i] = rand();                                 // flow phase
+        Pb[i] = rand() * 6.2831853;                     // spiral phase
+        Pc[i] = (rand() - 0.5) * 0.07;                  // radial thickness
+        Pd[i] = 0.75 + rand() * 0.5;                    // speed multiplier
+        exs[i] = rand();
+      }
+
+      dDis[i] = rand(); d1[i] = rand(); d2[i] = rand();
+      const ang = rand() * 6.2831853, rad = Math.sqrt(rand());
+      tx[i] = Math.cos(ang) * rad; ty[i] = Math.sin(ang) * rad;
+    }
+  }
+
+  // Flat-density normalisation so the dissolved logo has even exposure per area
+  const groupPix = new Float64Array(6);
+  pools.forEach((p, r) => { groupPix[r * 2] = p.inner.length; groupPix[r * 2 + 1] = p.band.length; });
+  const target = N / totalPix;
+  for (let n = 0; n < N; n++) {
+    const g = groupOf[n];
+    const dens = groupCount[g] / Math.max(1, groupPix[g]);
+    flatGain[n] = clamp(target / dens, 0.35, 2.2);
+  }
+  isInitialized = true;
+}
+
+/* ============================================================================
+   BLOOM — half-res pyramid, soft-thresholded by squaring the bright-pass
+   ========================================================================== */
+const BL = [];
+for (let l = 1; l <= 5; l++) {
+  const c = document.createElement("canvas");
+  c.width = Math.max(2, W >> l); c.height = Math.max(2, H >> l);
+  const x = c.getContext("2d");
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
+  BL.push({ c, x });
+}
+const sqC = document.createElement("canvas");
+sqC.width = BL[0].c.width; sqC.height = BL[0].c.height;
+const sqX = sqC.getContext("2d");
+
+function bloom(strength) {
+  const l0 = BL[0];
+  l0.x.globalCompositeOperation = "copy";
+  l0.x.globalAlpha = 1;
+  l0.x.drawImage(cvs, 0, 0, l0.c.width, l0.c.height);
+  sqX.globalCompositeOperation = "copy";
+  sqX.drawImage(l0.c, 0, 0);
+  l0.x.globalCompositeOperation = "multiply";
+  l0.x.drawImage(sqC, 0, 0);
+  l0.x.globalCompositeOperation = "source-over";
+  for (let l = 1; l < BL.length; l++) {
+    BL[l].x.globalCompositeOperation = "copy";
+    BL[l].x.drawImage(BL[l - 1].c, 0, 0, BL[l].c.width, BL[l].c.height);
+  }
+  for (let l = BL.length - 1; l >= 1; l--) {
+    BL[l - 1].x.globalCompositeOperation = "lighter";
+    BL[l - 1].x.globalAlpha = 0.9;
+    BL[l - 1].x.drawImage(BL[l].c, 0, 0, BL[l - 1].c.width, BL[l - 1].c.height);
+    BL[l - 1].x.globalAlpha = 1;
+  }
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = strength;
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(l0.c, 0, 0, W, H);
+  ctx.restore();
+}
+
+/* ============================================================================
+   RENDER — pure function of t
+   ========================================================================== */
+let vectorImg = null;
+
+function hud(t) {
+  const el = document.getElementById("time-display");
+  if (el) el.textContent = t.toFixed(2) + "s / " + CFG.duration.toFixed(1) + "s";
+}
+
+function render(t) {
+  if (!isInitialized) return;
+
+  const vecA = t < T.vecFadeOut[0] ? 1 : 1 - smooth(seg(t, T.vecFadeOut));
+  const vecB = smooth(seg(t, T.vecFadeIn));
+  const vecAlpha = Math.max(vecA, vecB);
+  const partAlpha = 1 - vecAlpha;
+
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "#000000";
+  ctx.fillRect(0, 0, W, H);
+
+  if (vecAlpha > 0.001) {
+    ctx.save();
+    ctx.globalAlpha = vecAlpha;
+    ctx.drawImage(vectorImg, CX - CFG.logoPx / 2, CY - CFG.logoPx / 2, CFG.logoPx, CFG.logoPx);
+    ctx.restore();
+  }
+
+  if (partAlpha > 0.001) {
+    const jit = curve(JITTER, t);
+    const fr = Math.floor(t * 30);
+    const inG = easeOutQuart(seg(t, T.expand));
+    const outG = easeInOut(seg(t, T.collapse));
+    const open = inG * (1 - outG);
+    const orb = smooth(seg(t, [T.expand[0], T.collapse[1]]));
+
+    const yaw = open * (POSE.yaw0 + POSE.yaw1 * orb);
+    const cY = Math.cos(yaw), sY = Math.sin(yaw);
+    const tilt = open * POSE.tilt;
+    const cT = Math.cos(tilt), sT = Math.sin(tilt);
+    const D = POSE.D, G = SANDWICH.gap;
+    const tau = t - T.expand[0];
+
+    accR.fill(0); accG.fill(0); accB.fill(0);
+    const fuzzAmt = curve(FUZZ, t) * FUZZ_PX * (1 - 0.85 * Math.min(1, open * 4));
+    const expLen = T.expand[1] - T.expand[0] - 0.35;
+    const colLen = T.collapse[1] - T.collapse[0] - 0.25;
+    const disSpan = T.dissolve[1] - T.dissolve[0] - 0.20;
+    const revSpan = T.reassemble[1] - T.reassemble[0];
+
+    for (let i = 0; i < N; i++) {
+      // ---- Act 1 / 3: flat dissolve & reassembly
+      const dis = easeInOut(clamp((t - T.dissolve[0] - 0.20 * dDis[i]) / disSpan));
+      const rev = easeInOut(clamp((t - T.reassemble[0] - dRev[i] * 0.65 * revSpan) / (0.38 * revSpan)));
+      const flatProgress = dis * (1 - rev);
+
+      let X = Lx[i] + CX, Y = Ly[i] + CY;
+      let gain = flatGain[i];
+      let r = Cr[i], g = Cg[i], b = Cb[i];
+
+      if (fuzzAmt > 0.01 && flatProgress > 0.01) {
+        const fz = fuzzAmt * (0.2 + 0.8 * d2[i] * d2[i]) * flatProgress;
+        X += tx[i] * fz; Y += ty[i] * fz;
+      }
+
+      // ---- Act 2: sandwich expansion (inner layers move first on the way out,
+      //      outer layers leave first on the way back)
+      const type = pType[i];
+      const ex = exs[i];
+      const mi = easeOutQuart(clamp((t - T.expand[0] - 0.10 * ex - 0.22 * d1[i]) / expLen));
+      const mo = easeInOut(clamp((t - T.collapse[0] - 0.10 * (1 - ex) - 0.12 * d2[i]) / colLen));
+      const m = mi * (1 - mo);
+
+      if (m > 0.0005) {
+        let x, y, z, g3d, cr, cg, cb;
+
+        if (type < 5) {
+          x = Pa[i]; y = Pb[i]; z = kz[i] * G;
+          g3d = g3[i]; cr = Dr[i]; cg = Dg[i]; cb = Db[i];
+        } else {
+          // Funnel stream: A end → neck → B end, spiralling along the profile
+          let p = Pa[i] + Pd[i] * SANDWICH.flow * tau;
+          p -= Math.floor(p);
+          const q = 2 * p - 1;
+          const aq = Math.abs(q);
+          const as = Math.pow(aq, 1.5);                 // clusters particles at the neck
+          const s = q < 0 ? -as : as;
+          const rr = funnelR(as) + Pc[i];
+          const psi = Pb[i] + 2.2 * s - 0.7 * tau;
+          x = rr * Math.cos(psi); y = rr * Math.sin(psi); z = s * 4 * G;
+          const edge = smooth(clamp(p / 0.07)) * smooth(clamp((1 - p) / 0.07));
+          const neck = Math.exp(-s * s / 0.05);
+          g3d = (0.55 + 1.5 * neck) * edge;
+          const w = Math.pow(as, 0.8);
+          const end = s < 0 ? COL.purple : COL.blue;
+          cr = (COL.ring[0] * (1 - w) + end[0] * w) * 1.3;
+          cg = (COL.ring[1] * (1 - w) + end[1] * w) * 1.3;
+          cb = (COL.ring[2] * (1 - w) + end[2] * w) * 1.3;
+        }
+
+        const x1 = x * cY + z * sY, z1 = -x * sY + z * cY;
+        const y2 = y * cT - z1 * sT, z2 = y * sT + z1 * cT;
+        const f = D / (D + z2);
+        const PX = CX + x1 * S * f, PY = CY + y2 * S * f;
+
+        const turb = Math.sin(Math.PI * m) * POSE.turb;
+        X += (PX + tx[i] * turb - X) * m;
+        Y += (PY + ty[i] * turb - Y) * m;
+
+        const depth = clamp(1 - z2 * 0.18, 0.55, 1.35);
+        gain += (g3d * depth - gain) * m;
+        r += (cr - r) * m; g += (cg - g) * m; b += (cb - b) * m;
+      }
+
+      // ---- Film-grain shimmer
+      if (jit > 0.01) {
+        const hh = hash32(i, fr);
+        X += (((hh & 255) + ((hh >>> 8) & 255)) / 255 - 1) * jit;
+        Y += ((((hh >>> 16) & 255) + (hh >>> 24)) / 255 - 1) * jit;
+      }
+
+      const xi = Math.round(X), yi = Math.round(Y);
+      if (xi < 0 || yi < 0 || xi >= W || yi >= H) continue;
+      const k = yi * W + xi;
+      accR[k] += r * gain; accG[k] += g * gain; accB[k] += b * gain;
+    }
+
+    // Hue-preserving tone-map: compress by the brightest channel so brand colours stay on-hue
+    for (let k = 0, n = W * H; k < n; k++) {
+      const r = accR[k], g = accG[k], b = accB[k];
+      let mx = r > g ? r : g; if (b > mx) mx = b;
+      if (mx <= 0) { out32[k] = 0xFF000000; continue; }
+      let idx = (mx * 0.85) | 0; if (idx > 1023) idx = 1023;
+      const sc = LUT_OUT[idx] / mx;
+      out32[k] = 0xFF000000 | (((b * sc) | 0) << 16) | (((g * sc) | 0) << 8) | ((r * sc) | 0);
+    }
+    lctx.putImageData(img, 0, 0);
+
+    ctx.save();
+    ctx.globalAlpha = partAlpha;
+    ctx.globalCompositeOperation = "lighter";
+    ctx.drawImage(layer, 0, 0);
+    ctx.restore();
+  }
+
+  bloom(BLOOM.base + (BLOOM.dust - BLOOM.base) * partAlpha);
+  hud(t);
+}
+
+/* ============================================================================
+   HARNESS & CONTROLS
+   ========================================================================== */
+window.__seek = t => render(t);
+window.__duration = CFG.duration;
+window.__ready = false;
+
+let isPlaying = true, startTime = performance.now(), pausedTime = 0;
+const TOTAL = CFG.duration + CFG.loopPad;
+const nowT = () => isPlaying ? ((performance.now() - startTime) / 1000) % TOTAL : pausedTime;
+
+function togglePlay() {
+  const btn = document.getElementById("btn-play");
+  if (isPlaying) { pausedTime = nowT(); isPlaying = false; if (btn) btn.textContent = "Play (Space)"; }
+  else { startTime = performance.now() - pausedTime * 1000; isPlaying = true; if (btn) btn.textContent = "Pause (Space)"; }
+}
+function toggleFullscreen() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+  else document.exitFullscreen().catch(() => {});
+}
+window.addEventListener("keydown", e => {
+  if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+  else if (e.code === "KeyF") toggleFullscreen();
+  else if (e.code === "ArrowRight") { pausedTime = Math.min(CFG.duration, nowT() + 0.1); isPlaying = false; render(pausedTime); }
+  else if (e.code === "ArrowLeft") { pausedTime = Math.max(0, nowT() - 0.1); isPlaying = false; render(pausedTime); }
+});
+document.getElementById("btn-play")?.addEventListener("click", togglePlay);
+document.getElementById("btn-fullscreen")?.addEventListener("click", toggleFullscreen);
+
+window.addEventListener("message", e => {
+  if (!e.data) return;
+  if (typeof e.data.seek === "number") { isPlaying = false; render(e.data.seek); }
+  else if (e.data.play === true) { startTime = performance.now() - pausedTime * 1000; isPlaying = true; }
+  else if (e.data.pause === true) { pausedTime = nowT(); isPlaying = false; }
+});
+
+Promise.all([SVG_HERO, SVG_ARM_A, SVG_ARM_B, SVG_RING].map(loadImg)).then(([hero, armA, armB, ring]) => {
+  vectorImg = hero;
+  initParticles([armA, armB, ring].map(rasterPool));
+  window.__ready = true;
+
+  const qs = new URLSearchParams(location.search);
+  if (qs.has("t")) { isPlaying = false; render(parseFloat(qs.get("t"))); }
+  else if (matchMedia("(prefers-reduced-motion: reduce)").matches) { isPlaying = false; render(CFG.duration - 0.05); }
+  else {
+    startTime = performance.now();
+    (function loop() {
+      if (isPlaying) render(nowT() > CFG.duration ? CFG.duration : nowT());
+      requestAnimationFrame(loop);
+    })();
+  }
+});
+</script>
+</body>
+</html>

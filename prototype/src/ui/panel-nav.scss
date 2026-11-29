@@ -1,0 +1,67 @@
+/* Menu navigation aids: loop timeline (Motion tab) and the "next step" footer. Carbon tokens only. */
+@use '@carbon/react/scss/spacing' as *;
+@use '@carbon/react/scss/theme' as *;
+@use '@carbon/react/scss/type' as *;
+
+.control__helper.control__helper--intro {
+  margin-block-end: $spacing-05;
+}
+
+.loop-timeline {
+  display: flex;
+  gap: 2px;
+  margin: $spacing-03 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-basis: 0;
+    // never shrink below the label so short stages (collapse, expand) stay readable
+    min-inline-size: max-content;
+    min-block-size: 2rem;
+    overflow: hidden;
+    background: $layer-accent-01;
+    border-block-end: 3px solid $border-interactive;
+    // grow/shrink is driven by inline flex-grow (seconds) so the bar is drawn to scale
+    transition: flex-grow 150ms ease-out;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+}
+
+.loop-timeline__move {
+  background: $layer-hover-01;
+  border-block-end-color: $support-warning;
+}
+
+.loop-timeline__hold--flat {
+  border-block-end-color: $support-success;
+}
+
+.loop-timeline__name {
+  padding-inline: $spacing-02;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: $text-secondary;
+  @include type-style('label-01');
+}
+
+.next-step {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-03;
+  margin-block-start: $spacing-05;
+  padding-block-start: $spacing-05;
+  border-block-start: 1px solid $border-subtle-01;
+
+  .control__helper {
+    margin: 0;
+  }
+}

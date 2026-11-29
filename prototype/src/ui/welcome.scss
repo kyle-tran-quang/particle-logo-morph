@@ -1,0 +1,182 @@
+/* Welcome interstitial — owned by Welcome workstream */
+@use '@carbon/react/scss/theme' as *;
+@use '@carbon/react/scss/spacing' as *;
+@use '@carbon/react/scss/type' as *;
+
+/* ---------------------------------------------------------------------------
+   Chrome: wrap the toggle + about button so they stack without touching styles.scss
+   --------------------------------------------------------------------------- */
+.app__chrome {
+  position: absolute;
+  top: $spacing-03;
+  right: calc(22rem + #{$spacing-03});
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $spacing-02;
+}
+
+/* When the side panel is hidden, shift the chrome to the right edge */
+.app:has(.app__panel[hidden]) .app__chrome {
+  right: $spacing-03;
+}
+
+/* ---------------------------------------------------------------------------
+   Interstitial overlay
+   --------------------------------------------------------------------------- */
+.welcome-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Allow scrolling on very short viewports */
+  overflow-y: auto;
+  padding: $spacing-07 $spacing-05;
+  background: $background; // g100 (#161616): a true grey 100 interstitial, not a scrim
+  /* Fade in */
+  animation: welcome-fadein 240ms ease both;
+}
+
+@keyframes welcome-fadein {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-overlay {
+    animation: none;
+  }
+}
+
+/* Surface card */
+.welcome-surface {
+  width: 100%;
+  max-width: 56rem;
+  /* Layer provides $layer-01 background in g100 */
+  border: 1px solid $border-subtle-01;
+}
+
+/* Inner padding */
+.welcome-inner {
+  padding: $spacing-07 $spacing-07 $spacing-06;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-07;
+}
+
+/* Header */
+.welcome-eyebrow {
+  margin: 0 0 $spacing-03;
+  color: $text-secondary;
+  @include type-style('label-01');
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.welcome-title {
+  margin: 0 0 $spacing-05;
+  color: $text-primary;
+  @include type-style('heading-05');
+}
+
+.welcome-lead {
+  margin: 0;
+  color: $text-primary;
+  @include type-style('body-02');
+  max-width: 56ch;
+}
+
+/* Two-column body at wide viewports */
+.welcome-body {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: $spacing-07;
+
+  @media (min-width: 66rem) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.welcome-section-title {
+  margin: 0 0 $spacing-04;
+  color: $text-secondary;
+  @include type-style('heading-compact-01');
+}
+
+/* Steps list */
+/* Not flex/grid: those blockify <li> and remove the list markers (step numbers, bullets). */
+.welcome-steps {
+  margin: 0;
+  padding-inline-start: $spacing-06;
+  list-style: decimal;
+
+  li {
+    margin-block-end: $spacing-04;
+    padding-inline-start: $spacing-02;
+    color: $text-primary;
+    @include type-style('body-02');
+
+    &::marker {
+      color: $text-secondary;
+    }
+  }
+}
+
+/* Good to know list */
+.welcome-knowlist {
+  margin: 0;
+  padding-inline-start: $spacing-06;
+  list-style: disc;
+
+  li {
+    margin-block-end: $spacing-03;
+    padding-inline-start: $spacing-02;
+    color: $text-primary;
+    @include type-style('body-02');
+
+    &::marker {
+      color: $text-secondary;
+    }
+  }
+
+  kbd {
+    display: inline-block;
+    padding: 0.1em 0.4em;
+    border: 1px solid $border-strong-01;
+    border-radius: 3px;
+    @include type-style('code-01');
+    background: $layer-02;
+    color: $text-secondary;
+    line-height: 1.4;
+  }
+}
+
+/* Footer row */
+.welcome-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-05;
+  flex-wrap: wrap;
+  padding-top: $spacing-05;
+  border-top: 1px solid $border-subtle-01;
+}
+
+/* On narrow screens the checkbox stacks above the button */
+@media (max-width: 480px) {
+  .welcome-inner {
+    padding: $spacing-05;
+  }
+
+  .welcome-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
