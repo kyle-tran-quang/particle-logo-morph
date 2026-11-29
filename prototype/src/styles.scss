@@ -26,6 +26,7 @@ $panel-width: 22rem;
   position: relative;
   display: flex;
   height: 100%;
+  // dark: Carbon's g100 background is #161616, but the studio has always sat on true black behind the stage
   background: #000;
   color: $text-primary;
 }
@@ -81,6 +82,19 @@ $panel-width: 22rem;
   max-height: 100%;
   image-rendering: auto;
   background: #000;
+}
+
+// Light preview: the canvas is rendered with alpha, so the stage colour shows through behind the logo.
+.app:has(.stage--light) {
+  background: $background;
+}
+
+.stage--light {
+  background: #fff;
+
+  .stage__canvas {
+    background: transparent;
+  }
 }
 
 .stage__status,

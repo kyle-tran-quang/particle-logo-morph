@@ -9,7 +9,7 @@ export const DEFAULT_PARAMS: Params = {
   shape: { preset: 'hourglass', points: [0, 0.03, 0.13, 0.29, 0.5, 0.72, 0.89, 1], crossSection: 0 },
   stack: { gap: 0.4, breathe: 0.05, capScale: 1.04, exponent: 1.3, neck: 1, mouth: 1 },
   funnel: { enabled: true, mode: 'funnel', gain: 1, flow: 1, twist: 2.2, bend: 0 },
-  look: { brightness: 1, bloom: 0.55, grain: 1.4, quality: 1, autoQuality: true, resolution: 1080 },
+  look: { brightness: 1, bloom: 0.55, grain: 1.4, quality: 1, autoQuality: true, resolution: 1080, background: 'dark' },
   colors: { mode: 'artwork', a: '#a56eff', b: '#0043ce', core: '#f4f4f4' },
   build: { count: 300000, seed: 7, rimRatio: 0.42, discs: 3, funnelShare: 0.36, flatExposure: 2, filament: { ...DEFAULT_FILAMENT } },
 };

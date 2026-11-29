@@ -196,8 +196,10 @@ export function createPlayer(canvas: HTMLCanvasElement): PlayerApi {
       if (lost) throw new Error('The WebGL context was lost.');
       cancel();
       const t = curT(performance.now());
+      r.transparent = false; // PNGs are always on black, whatever the preview backdrop is
       r.draw(t, userQ);
       const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'));
+      r.transparent = r.lightPreview;
       dirty = true; // next live frame goes back to the governed quality
       kick();
       if (!blob || blob.size === 0) throw new Error('PNG encoding failed.');
@@ -224,7 +226,7 @@ export function createPlayer(canvas: HTMLCanvasElement): PlayerApi {
           (t) => { r.draw(t, userQ); },
         );
       } finally {
-        r.transparent = false;
+        r.transparent = r.lightPreview;
         if (!lost) r.resize(savedRes);
         exporting = false;
         gov.q = savedQ;

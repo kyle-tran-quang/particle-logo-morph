@@ -96,8 +96,10 @@ export function Stage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [toggleFullscreen]);
 
+  const background = useStudio((s) => s.params.look.background);
+
   return (
-    <div className="stage" ref={stageRef}>
+    <div className={`stage stage--${background}`} ref={stageRef}>
       <canvas ref={canvasRef} className="stage__canvas" role="img" aria-label="Particle logo animation" />
       <StageStatus />
       <Transport onFullscreen={toggleFullscreen} />

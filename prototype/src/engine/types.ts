@@ -329,6 +329,8 @@ export interface Params {
     quality: number; // 0.1..1 fraction of allocated particles drawn
     autoQuality: boolean; // governor lowers quality when frames are slow (never raises above `quality`)
     resolution: 540 | 720 | 1080 | 1440;
+    /** preview backdrop. 'light' renders with alpha over a light stage (as a transparent export would sit on a light page); exports are unaffected */
+    background: 'dark' | 'light';
   };
   colors: {
     mode: 'artwork' | 'custom';

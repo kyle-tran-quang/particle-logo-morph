@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { IconButton, Layer, Tab, TabList, TabPanel, TabPanels, Tabs, Theme } from '@carbon/react';
 import { Information, SidePanelClose, SidePanelOpen } from '@carbon/icons-react';
 import { Stage } from './ui/Stage';
@@ -7,12 +7,19 @@ import { MotionPanel } from './ui/MotionPanel';
 import { LookPanel } from './ui/LookPanel';
 import { ExportPanel } from './ui/ExportPanel';
 import { CameraControl } from './ui/CameraControl';
+import { BackgroundControl } from './ui/BackgroundControl';
 import { Welcome, welcomeDismissed } from './ui/Welcome';
 import { nav, useNav } from './ui/nav';
+import { useStudio } from './ui/useStudio';
 
 export function App() {
   const [panelOpen, setPanelOpen] = useState(true);
   const tab = useNav((s) => s.tab);
+  // The light preview backdrop switches the whole studio chrome to Carbon's white theme.
+  const uiTheme = useStudio((s) => (s.params.look.background === 'light' ? 'white' : 'g100'));
+  useEffect(() => {
+    document.documentElement.setAttribute('data-carbon-theme', uiTheme);
+  }, [uiTheme]);
   const [welcomeOpen, setWelcomeOpen] = useState(() => !welcomeDismissed());
   const aboutButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -27,7 +34,7 @@ export function App() {
   }
 
   return (
-    <Theme theme="g100" className="app">
+    <Theme theme={uiTheme} className="app">
       {/* Welcome interstitial sits outside app__content so inert targets only the studio */}
       <Welcome open={welcomeOpen} onClose={closeWelcome} />
 
@@ -37,7 +44,7 @@ export function App() {
           <Stage />
         </main>
 
-        {/* Chrome: panel toggle, camera view and about button stacked */}
+        {/* Chrome: panel toggle, camera view, background and about button stacked */}
         <div className="app__chrome">
           <IconButton
             kind="ghost"
@@ -51,6 +58,7 @@ export function App() {
             {panelOpen ? <SidePanelClose /> : <SidePanelOpen />}
           </IconButton>
           <CameraControl />
+          <BackgroundControl />
           <IconButton
             kind="ghost"
             size="md"

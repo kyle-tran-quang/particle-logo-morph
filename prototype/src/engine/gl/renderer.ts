@@ -38,6 +38,8 @@ export class Renderer {
   hasGeometry = false;
   /** When true the frame is written with real alpha (light on a transparent background) instead of on opaque black. */
   transparent = false;
+  /** True when the live preview sits on a light backdrop, so frames are written with alpha. Exports override `transparent` themselves. */
+  lightPreview = false;
 
   private progs!: Programs;
   private bloom: Bloom | null = null;
@@ -201,6 +203,8 @@ export class Renderer {
   /* ------------------------------------------------------------ params */
   setParams(p: Params): void {
     this.p = p;
+    this.lightPreview = p.look.background === 'light';
+    this.transparent = this.lightPreview;
     this.refreshPalette();
   }
 
